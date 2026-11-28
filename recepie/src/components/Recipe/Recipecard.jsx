@@ -1,22 +1,89 @@
-import { Link } from 'react-router-dom';
-import { HeartIcon, ClockIcon, UserGroupIcon } from '@heroicons/react/24/outline';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { HeartIcon as HeartOutline, ClockIcon, UserGroupIcon } from '@heroicons/react/24/outline';
+import { HeartIcon as HeartSolid } from '@heroicons/react/24/solid';
+import { toggleFavorite } from '../../services/recipeservices';
+import { toast } from 'react-hot-toast';
 
-const RecipeCard = ({ recipe }) => {
+const RecipeCard = ({ recipe, onToggleFavorite }) => {
+  const navigate = useNavigate();
+  const token = localStorage.getItem('token');
+  const user = JSON.parse(localStorage.getItem('user') || '{}');
+  const userId = user.id || user._id;
+
+  const initialFavorite = Array.isArray(recipe.favorites) && userId
+    ? recipe.favorites.some(fav => (typeof fav === 'string' ? fav === userId : fav._id === userId))
+    : false;
+
+  const [isFav, setIsFav] = useState(initialFavorite);
+  const [loadingFav, setLoadingFav] = useState(false);
+
+  const handleFavoriteClick = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (!token) {
+      toast.error('Please sign in to save recipes');
+      navigate('/login');
+      return;
+    }
+
+    try {
+      setLoadingFav(true);
+      const res = await toggleFavorite(recipe._id);
+      const nextFav = res.isFavorite !== undefined ? res.isFavorite : !isFav;
+      setIsFav(nextFav);
+
+      if (nextFav) {
+        toast.success('Saved to Favorites');
+      } else {
+        toast.success('Removed from Favorites');
+      }
+
+      if (onToggleFavorite) {
+        onToggleFavorite(recipe._id, nextFav);
+      }
+    } catch (err) {
+      console.error('Error toggling favorite:', err);
+      toast.error('Could not update favorite');
+    } finally {
+      setLoadingFav(false);
+    }
+  };
+
   return (
-    <div className="group cursor-pointer h-full flex flex-col relative bg-white border border-brand-200 hover:shadow-md transition-shadow duration-300">
-      <Link to={`/recipes/${recipe._id}`} className="relative h-64 overflow-hidden">
-        <div className="absolute inset-0 bg-brand-900/10 group-hover:bg-brand-900/5 transition-colors z-10"></div>
-        <img 
-          src={recipe.imageUrl || 'https://images.unsplash.com/photo-1495521821757-a1efb6729352?w=600&auto=format&fit=crop'} 
-          alt={recipe.title} 
-          className="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-700"
-        />
+    <div className="group h-full flex flex-col relative bg-white border border-brand-200 hover:shadow-md transition-shadow duration-300">
+      <div className="relative h-64 overflow-hidden">
+        <Link to={`/recipes/${recipe._id}`} className="block h-full w-full">
+          <div className="absolute inset-0 bg-brand-900/10 group-hover:bg-brand-900/5 transition-colors z-10"></div>
+          <img 
+            src={recipe.imageUrl || 'https://images.unsplash.com/photo-1495521821757-a1efb6729352?w=600&auto=format&fit=crop'} 
+            alt={recipe.title} 
+            className="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-700"
+          />
+        </Link>
+
+        {/* Favorite Button (outside Link) */}
         <div className="absolute top-4 right-4 z-20">
-          <button className="p-2 rounded-full bg-white text-brand-400 hover:text-primary hover:bg-brand-50 transition-all shadow-sm group/btn">
-            <HeartIcon className="h-5 w-5 group-hover/btn:scale-110 transition-transform" />
+          <button 
+            type="button"
+            disabled={loadingFav}
+            onClick={handleFavoriteClick}
+            aria-label="Save to favorites"
+            className={`p-2.5 rounded-full transition-all shadow-md group/btn ${
+              isFav 
+                ? 'bg-red-50 text-red-600 hover:bg-red-100' 
+                : 'bg-white text-brand-400 hover:text-red-500 hover:bg-brand-50'
+            }`}
+          >
+            {isFav ? (
+              <HeartSolid className="h-5 w-5 text-red-500 group-hover/btn:scale-110 transition-transform" />
+            ) : (
+              <HeartOutline className="h-5 w-5 group-hover/btn:scale-110 transition-transform" />
+            )}
           </button>
         </div>
-      </Link>
+      </div>
       
       <div className="p-6 flex flex-col flex-1">
         <div className="flex-1">
@@ -29,11 +96,11 @@ const RecipeCard = ({ recipe }) => {
           <div className="flex items-center gap-6 font-medium text-brand-500 mb-6 uppercase tracking-wider text-xs">
             <div className="flex items-center gap-2">
               <ClockIcon className="h-4 w-4 text-brand-400" />
-              <span>{recipe.prepTime + recipe.cookTime} mins</span>
+              <span>{(recipe.prepTime || 0) + (recipe.cookTime || 0)} mins</span>
             </div>
             <div className="flex items-center gap-2">
               <UserGroupIcon className="h-4 w-4 text-brand-400" />
-              <span>{recipe.servings} serv</span>
+              <span>{recipe.servings || 1} serv</span>
             </div>
           </div>
         </div>
@@ -47,7 +114,9 @@ const RecipeCard = ({ recipe }) => {
                 className="h-full w-full object-cover grayscale-[30%]"
               />
             </div>
-            <span className="text-sm font-medium text-brand-600 uppercase tracking-widest text-[10px]">{recipe.author?.username || 'Artisan Chef'}</span>
+            <span className="text-sm font-medium text-brand-600 uppercase tracking-widest text-[10px]">
+              {recipe.author?.username || 'Artisan Chef'}
+            </span>
           </div>
         </div>
       </div>

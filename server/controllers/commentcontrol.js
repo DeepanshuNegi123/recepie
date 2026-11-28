@@ -1,127 +1,72 @@
-// here in comment control we add comment to the backend and using models  .
-const   Comment  = require('../models/comment');
+const Comment = require('../models/comment');
 const jwt = require('jsonwebtoken');
 
+const addcomment = async (req, res) => {
+  try {
+    const { recipeId, text } = req.body;
 
-
-const addcomment = async (req , res)=>{
-
-    try {
-
-        const {recipeId, text} = req.body; // here we are destructuring the request we go  from the frontend.
-
-        const authheader = req.headers.authorization;
-
-        if (!authheader) {
-            return res.status(401).send({message: "missing auth header envelope"});
-
-        }
-
-        const token = authheader.split(' ')[1];
-        if (!token) {
-
-            return res.status(401).send({message: "No token provided"});
-
-        }
-
-        // verify
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
-        if (!decoded) {
-            return res.status(401).send({message: "No token provided"});
-        }
-
-
-        const userId = decoded.id;
-
-
-        if (!recipeId || !text) {
-            return res.status(400).json({error: 'You must provide a comment.'});
-        }
-
-
-        const comment = new Comment({recipeId, userId, text});
-        await comment.save();
-
-        return res.status(201).send({message: "Comment saved"});
+    if (!recipeId || !text || !text.trim()) {
+      return res.status(400).json({ error: 'recipeId and comment text are required.' });
     }
 
-catch(err){
-        console.log(err);
-}
+    let userId = req.user?.id;
 
-}
+    if (!userId) {
+      const authheader = req.headers.authorization;
+      if (!authheader) {
+        return res.status(401).json({ message: 'Missing authorization header' });
+      }
 
-//
-// const deletecomment = async (req , res)=>{
-//
-//
-//
-//
-//
-//
-// }
+      const token = authheader.split(' ')[1];
+      if (!token) {
+        return res.status(401).json({ message: 'No token provided' });
+      }
 
+      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      userId = decoded?.id;
+    }
 
+    if (!userId) {
+      return res.status(401).json({ message: 'Authentication required to post a comment' });
+    }
 
+    const comment = new Comment({
+      recipeId,
+      userId,
+      text: text.trim()
+    });
 
-// const deletecomment =  async (req , res)=>{
-//
-//     try {
-//
-//
-//
-//     }
-//     catch (err){
-//
-//         console.log(err);
-//     }
-//
-//
-//
-//
-//
-//
-// };
-//
-// const editcomment = async (req, res)=>{
-//
-//
-//
-//
-//
-// };
-//
+    await comment.save();
+    const populated = await Comment.findById(comment._id).populate('userId', 'username');
 
-
+    return res.status(201).json({
+      success: true,
+      message: 'Comment saved successfully',
+      comment: populated
+    });
+  } catch (err) {
+    console.error('Error adding comment:', err);
+    return res.status(500).json({ error: err.message });
+  }
+};
 
 const getcomment = async (req, res) => {
+  try {
+    const { recipeId } = req.params;
 
+    const comments = await Comment.find({ recipeId })
+      .populate('userId', 'username')
+      .sort({ createdAt: -1 });
 
-    try {
-        const { recipeId } = req.params;
-
-        // Get all comments for this recipe and populate user details
-        const comments = await Comment.find({ recipeId })
-            .populate("userId")
-            .sort({ createdAt: -1 });
-
-        // If no comments found
-        if (!comments || comments.length === 0) {
-            return res.status(404).send({ message: "No comments found for this recipe" });
-        }
-
-
-        res.status(200).send({
-            message: "Comments fetched successfully",
-            comments: comments,
-        });
-
-    }
-
-    catch (err) {
-        console.error(err);
-        res.status(500).send({ error: err.message });
-    }
+    return res.status(200).json({
+      success: true,
+      message: 'Comments fetched successfully',
+      comments: comments || []
+    });
+  } catch (err) {
+    console.error('Error fetching comments:', err);
+    return res.status(500).json({ error: err.message });
+  }
 };
 
 module.exports = { getcomment, addcomment };

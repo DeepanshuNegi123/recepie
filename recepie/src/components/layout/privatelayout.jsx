@@ -3,12 +3,12 @@ import Navbar from "../Common/navbar";
 
 function PrivateLayout() {
   return (
-    <>
+    <div className="min-h-screen flex flex-col bg-brand-50">
       <Navbar />
-      <main className="flex-grow container mx-auto px-4 py-20">
+      <main className="flex-grow">
         <Outlet />
       </main>
-    </>
+    </div>
   );
 }
 

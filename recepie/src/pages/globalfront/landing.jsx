@@ -4,6 +4,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { FaSearch, FaInstagram, FaYoutube, FaEnvelope, FaLinkedin } from 'react-icons/fa';
 import { TreePine } from 'lucide-react';
+import ProfileButton from '../../components/Common/profilebutton';
 const LandingPage = () => {
   return (
     <div className="min-h-screen bg-brand-50 flex flex-col font-sans ">
@@ -18,7 +19,7 @@ const LandingPage = () => {
            <button className="text-brand-800 uppercase tracking-widest text-sm font-semibold hover:text-primary transition hidden md:block">Donation</button>
            <Link to="/search" className="text-brand-800 hover:text-primary transition"><FaSearch className="text-xl" /></Link>
            <div className="h-6 w-px bg-brand-300 hidden md:block"></div>
-           <Link to="/login" className="text-brand-800 uppercase tracking-widest text-sm font-semibold hover:text-primary transition">Sign In</Link>
+           <ProfileButton />
            <Link to="/register" className="btn-primary px-8 hidden sm:block">Join the table</Link>
         </div>
       </nav>
@@ -31,14 +32,19 @@ const LandingPage = () => {
             <h1 className="font-display text-6xl md:text-8xl text-brand-900 leading-tight">
               Good, <br/> Clean, <br/> & Fair.
             </h1>
+
             <p className="text-xl text-brand-700 max-w-md font-light leading-relaxed">
-              Discover authentic recipes from around the globe. Join a community dedicated to preserving culinary traditions and eating mindfully.
+              Discover authentic recipes from around the globe. 
+              Join a community dedicated to preserving culinary traditions and eating mindfully.
             </p>
+
+
             <div className="flex gap-4 pt-4">
                <Link to="/home" className="btn-primary py-4 px-10 text-base">
                  Explore Recipes
                </Link>
             </div>
+
             
             <div className="pt-12 flex gap-8 text-brand-600 font-display italic">
               <div>

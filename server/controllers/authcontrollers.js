@@ -78,8 +78,7 @@ const registerController = async (req, res) => {
   return res.status(500).json({
     success: false,
     message: "Registration failed",
-    error: err.message,    // <-- show exact error
-    stack: err.stack       // <-- optional, shows line of error
+    error: process.env.NODE_ENV === 'production' ? undefined : err.message
   });
 }
 
@@ -148,49 +147,91 @@ const loginController = async (req, res) => {
 const profilecontroller = async (req, res) => {
   try {
     const authheader = req.headers["authorization"];
-    
-    // Debug log
-    console.log("Authorization header:", authheader);
-    
     if (!authheader) {
       return res.status(401).json({ message: "No authorization header provided" });
     }
     
     const token = authheader.split(" ")[1];
-    
     if (!token) {
       return res.status(401).json({ message: "No token provided" });
     }
-    
-    console.log("Token received:", token.substring(0, 20) + "...");
 
-    // Verify token
-    jwt.verify(token, process.env.JWT_SECRET, (err, user) => {
-      if (err) {
-        console.error("JWT verification error:", err.message);
-        return res.status(403).json({ 
-          message: "Invalid or expired token",
-          error: process.env.NODE_ENV === 'development' ? err.message : undefined
-        });
-      }
+    let decoded;
+    try {
+      decoded = jwt.verify(token, process.env.JWT_SECRET);
+    } catch (err) {
+      return res.status(403).json({ message: "Invalid or expired token" });
+    }
 
-      return res.json({ 
-        message: "Profile information",
-        user: {
-          id: user.id,
-          username: user.username,
-          email: user.email
+    const user = await User.findById(decoded.id).select("-password");
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    const Recipe = require("../models/Recipe");
+    const [recipesCount, userRecipes] = await Promise.all([
+      Recipe.countDocuments({ author: user._id }),
+      Recipe.find({ author: user._id }).select('favorites')
+    ]);
+
+    const totalLikes = userRecipes.reduce((sum, r) => sum + (r.favorites?.length || 0), 0);
+    const savedCount = user.savedRecipes ? user.savedRecipes.length : 0;
+
+    return res.json({
+      message: "Profile information",
+      user: {
+        id: user._id,
+        username: user.username,
+        email: user.email,
+        bio: user.bio || '',
+        avatar: user.avatar || '',
+        coverImage: user.coverImage || '',
+        createdAt: user.createdAt,
+        stats: {
+          recipes: recipesCount,
+          saved: savedCount,
+          totalLikes,
+          followers: 0,
+          following: 0
         }
-      });
+      }
     });
-
   } catch (err) {
     console.error("Profile error:", err);
     return res.status(500).json({ 
-      message: "Profile failed",
+      message: "Profile fetch failed",
       error: process.env.NODE_ENV === 'development' ? err.message : undefined
     });
   }
 };
 
-module.exports = { registerController, loginController , profilecontroller};
+const updateProfileController = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { username, bio, avatar, coverImage } = req.body;
+
+    const updateFields = {};
+    if (username && username.trim()) updateFields.username = username.trim();
+    if (typeof bio === 'string') updateFields.bio = bio.trim();
+    if (avatar) updateFields.avatar = avatar;
+    if (coverImage) updateFields.coverImage = coverImage;
+
+    const updatedUser = await User.findByIdAndUpdate(
+      userId,
+      { $set: updateFields },
+      { new: true }
+    ).select('-password');
+
+    return res.json({
+      success: true,
+      message: 'Profile updated successfully',
+      user: updatedUser
+    });
+  } catch (err) {
+    console.error('Update profile error:', err);
+    return res.status(500).json({ error: err.message });
+  }
+};
+
+module.exports = { registerController, loginController, profilecontroller, updateProfileController };
+

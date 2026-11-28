@@ -1,33 +1,35 @@
-import getauthorisation from "../context/api.js";
-const host = "http://localhost:5003";
+const host = import.meta.env.VITE_API_URL || "http://localhost:5003";
 
-const  commentservice = async ({ recipeId, text })=> {
-    try {
-        const headers = getauthorisation();
-   console.log({recipeId, text});
-        const response = await fetch(`${host}/api/comment/add`, {
-            method: 'POST',
-            headers,
-            body: JSON.stringify({ recipeId, text }),
-        });
+const getAuthHeaders = () => {
+  const token = localStorage.getItem('token');
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  return headers;
+};
 
-        console.log(headers);
-        const data = await response.json();
+const commentservice = async ({ recipeId, text }) => {
+  try {
+    const headers = getAuthHeaders();
+    const response = await fetch(`${host}/api/comment/add`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ recipeId, text }),
+    });
 
-        if (!response.ok) {
-            console.log('Error:', data);
-            return { success: false, error: data.error || 'Something went wrong' };
-        }
+    const data = await response.json();
 
-        console.log('Success:', data);
-        return { success: true, data };
-
-    } catch (error) {
-        console.error(error);
-        return { success: false, error: error.message };
+    if (!response.ok) {
+      return { success: false, error: data.error || data.message || 'Failed to add comment' };
     }
-}
 
+    return { success: true, data };
+  } catch (error) {
+    console.error('Error posting comment:', error);
+    return { success: false, error: error.message };
+  }
+};
 
 const fcomments = async ({ recipeId }) => {
   try {
@@ -36,18 +38,14 @@ const fcomments = async ({ recipeId }) => {
     });
 
     if (!response.ok) {
-      const error = await response.text();
-      console.log('Error:', error);
-      return { success: false, error: error || 'Something went wrong' };
+      return { success: true, comments: [] };
     }
 
     const data = await response.json();
-    console.log('Fetched comments:', data);
-   
-    return { success: true, ...data }; 
+    return { success: true, comments: data.comments || [] };
   } catch (error) {
-    console.log(error.message);
-    return { success: false, error: error.message };
+    console.error('Error fetching comments:', error);
+    return { success: true, comments: [] };
   }
 };
 

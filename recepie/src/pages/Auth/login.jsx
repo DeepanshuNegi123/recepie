@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
+import { useUser } from "../../context/usercontext";
 
 const Login = () => {
+  const { setUser } = useUser();
   const [formData, setFormData] = useState({
     email: "",
     password: "",
@@ -49,25 +51,14 @@ const Login = () => {
 
 
     try {
+      const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5003";
+      const response = await axios.post(`${apiUrl}/api/auth/login`, formData);
 
-      const response = await axios.post("http://localhost:5003/api/auth/login", formData);
-
-      
-      // ✅ FIXED: Changed from "authToken" to "token"
       localStorage.setItem("token", response.data.token);
-      
-
-      // ✅ ADDED: Also save user data
       localStorage.setItem("user", JSON.stringify(response.data.user));
-      
+      setUser(response.data.user);
 
-      console.log("Login successful");
-      console.log("Token saved:", response.data.token);
-      console.log("User:", response.data.user);
-      
-      // ✅ FIXED: Navigate to home page after successful login
-      navigate("/profile");
-      
+      navigate("/home");
     } catch (error) {
       setLoginError(
         error.response?.data?.message || "Login failed. Please try again."
@@ -77,14 +68,12 @@ const Login = () => {
     }
   };
 
-
-
   return (
     <div className="flex h-screen bg-gray-50">
       {/* Left Side - Image */}
       <div className="hidden md:block w-1/2 relative">
         <img
-          src="https://source.unsplash.com/600x800/?food,recipe"
+          src="https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=1000&auto=format&fit=crop"
           alt="Login"
           className="absolute inset-0 w-full h-full object-cover"
         />

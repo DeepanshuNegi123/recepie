@@ -14,13 +14,11 @@ const authenticateUser = (req, res, next) => {
       return res.status(401).json({ message: 'No token provided' });
     }
     
-    // Verify token
     jwt.verify(token, process.env.JWT_SECRET, (err, decoded) => {
       if (err) {
         return res.status(403).json({ message: 'Invalid or expired token' });
       }
       
-      // Attach user info to request
       req.user = {
         id: decoded.id,
         username: decoded.username,
@@ -35,4 +33,36 @@ const authenticateUser = (req, res, next) => {
   }
 };
 
-module.exports = { authenticateUser };
+const optionalAuth = (req, res, next) => {
+  try {
+    const authHeader = req.headers['authorization'];
+    if (!authHeader) {
+      req.user = null;
+      return next();
+    }
+    
+    const token = authHeader.split(' ')[1];
+    if (!token) {
+      req.user = null;
+      return next();
+    }
+    
+    jwt.verify(token, process.env.JWT_SECRET, (err, decoded) => {
+      if (err || !decoded) {
+        req.user = null;
+      } else {
+        req.user = {
+          id: decoded.id,
+          username: decoded.username,
+          email: decoded.email
+        };
+      }
+      next();
+    });
+  } catch (err) {
+    req.user = null;
+    next();
+  }
+};
+
+module.exports = { authenticateUser, optionalAuth };

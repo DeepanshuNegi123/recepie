@@ -32,13 +32,25 @@ const userSchema = new mongoose.Schema({
     ref: 'Recipe'
   }],
 
+  bio: {
+    type: String,
+    default: ''
+  },
+
+  avatar: {
+    type: String,
+    default: ''
+  },
+
+  coverImage: {
+    type: String,
+    default: ''
+  },
 
   createdAt: {
     type: Date,
     default: Date.now
   }
-
-
 });
 
 // Hash password before saving

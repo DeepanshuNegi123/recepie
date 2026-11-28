@@ -1,5 +1,3 @@
-import { useState } from 'react';
-
 const IngredientInput = ({ ingredients, setFormData }) => {
   const handleIngredientChange = (index, field, value) => {
     const newIngredients = [...ingredients];

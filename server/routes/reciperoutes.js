@@ -1,8 +1,5 @@
-
-
 const express = require('express');
 const {
-  
   createRecipe,
   getRecipes,
   getRecipe,
@@ -10,31 +7,32 @@ const {
   deleteRecipe,
   searchRecipes,
   toggleFavorite,
-  myKitchen
-
+  myKitchen,
+  getFavorites
 } = require('../controllers/receipecontrol');
 
 const Upload = require('../middlewares/uploadmiddlewares');
-const { authenticateUser } = require('../middlewares/authmiddleware'); 
+const { authenticateUser, optionalAuth } = require('../middlewares/authmiddleware');
 
 const router = express.Router();
 
-router.use(authenticateUser);
+// Public routes (with optional auth to detect logged-in state)
+router.get('/', optionalAuth, getRecipes);
+router.get('/search', optionalAuth, searchRecipes);
 
-// Main routes
-router.route('/')
-  .get(getRecipes)
-  .post(Upload.single('image'), createRecipe);
+// User-specific routes (MUST be defined before /:id)
+router.get('/mykitchen', authenticateUser, myKitchen);
+router.get('/favorites', authenticateUser, getFavorites);
 
-// Specific routes
-router.route('/search').get(searchRecipes);
-router.route('/mykitchen').get(myKitchen);
-router.route('/:id/favorite').put(toggleFavorite);
+// Creation route
+router.post('/', authenticateUser, Upload.single('image'), createRecipe);
 
-// Recipe by ID
-router.route('/:id')
-  .get(getRecipe)
-  .put(Upload.single('image'), updateRecipe)
-  .delete(deleteRecipe);
+// Favorite toggle
+router.put('/:id/favorite', authenticateUser, toggleFavorite);
+
+// Recipe by ID routes
+router.get('/:id', optionalAuth, getRecipe);
+router.put('/:id', authenticateUser, Upload.single('image'), updateRecipe);
+router.delete('/:id', authenticateUser, deleteRecipe);
 
 module.exports = router;

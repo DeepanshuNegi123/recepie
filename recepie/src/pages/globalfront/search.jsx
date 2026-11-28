@@ -1,32 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FaSearch, FaUtensils, FaShoppingBasket, FaUserFriends, FaArrowLeft } from 'react-icons/fa';
-
-/* 
- * ============================================================================
- * 🔍 GLOBAL SEARCH ENGINE - BACKEND ARCHITECTURE & INTEGRATION GUIDE
- * ============================================================================
- * 
- * How to connect this frontend to your Global Search backend:
- * 
- * 1. THE DATABASE STRATEGY:
- *    Since this search engine queries "everything" on the site (Recipes, Shop Items, Users),
- *    you will need a fast aggregation endpoint.
- *    - Option A (Simple): Create `GET /api/search?q=xyz`. In your `searchController.js`, 
- *      run `Promise.all([Recipe.find(...), Product.find(...), User.find(...)])` to fetch all matches.
- *    - Option B (Advanced/Scalable): Implement MongoDB Atlas Search (Text Indexing) or Elasticsearch.
- *      This allows fuzzy matching, boosting, and lightning-fast full-text searches.
- * 
- * 2. FRONTEND INTEGRATION:
- *    Uncomment the `fetchSearchResults` function below when your backend is ready.
- *    It will hit your endpoint, handle loading states, and distribute the JSON payload
- *    (e.g., `{ recipes: [...], products: [...], users: [...] }`) into the separate result buckets.
- * 
- * 3. REAL-TIME FILTERING:
- *    The `activeTab` state manages the frontend view without needing to re-fetch data,
- *    providing a smooth "Google-like" immediate tab switching experience.
- * ============================================================================
- */
+import { fetchGlobalSearchResults } from '../../services/searchservice';
 
 const SearchEngine = () => {
   const [query, setQuery] = useState('');
@@ -34,56 +9,32 @@ const SearchEngine = () => {
   const [hasSearched, setHasSearched] = useState(false);
   const [activeTab, setActiveTab] = useState('all');
 
-  // Dummy state to represent fetched data from the backend
   const [results, setResults] = useState({
     recipes: [],
     products: [],
     users: []
   });
 
-  // Example backend fetch function (To be connected by you)
-  const handleSearch = (e) => {
+  const handleSearch = async (e) => {
     e.preventDefault();
     if (!query.trim()) return;
-    
+
     setIsSearching(true);
     setHasSearched(true);
 
-    // MOCK DELAY - Remove this and replace with actual fetch call below
-    setTimeout(() => {
+    try {
+      const data = await fetchGlobalSearchResults(query);
       setResults({
-        recipes: [
-          { id: 1, title: 'Organic Mediterranean Pasta', author: 'Chef Maria', time: '40m' },
-          { id: 2, title: 'Slow Roasted Tomato Soup', author: 'John Doe', time: '1h' }
-        ],
-        products: [
-          { id: 1, name: 'Artisan Olive Oil', price: '$24.00', vendor: 'Organicwill Farm' }
-        ],
-        users: [
-          { id: 1, name: 'Chef Maria', handle: '@chefmaria' }
-        ]
+        recipes: data.recipes || [],
+        products: data.products || [],
+        users: data.users || []
       });
+    } catch (err) {
+      console.error('Search error:', err);
+      setResults({ recipes: [], products: [], users: [] });
+    } finally {
       setIsSearching(false);
-    }, 1000);
-
-    /* 
-    * ACTUAL BACKEND FETCH CODE (Uncomment when API is ready)
-    *
-    * fetch(`/api/search?query=${encodeURIComponent(query)}`)
-    *   .then(res => res.json())
-    *   .then(data => {
-    *     setResults({
-    *       recipes: data.recipes || [],
-    *       products: data.products || [],
-    *       users: data.users || []
-    *     });
-    *     setIsSearching(false);
-    *   })
-    *   .catch(err => {
-    *     console.error(err);
-    *     setIsSearching(false);
-    *   });
-    */
+    }
   };
 
   const tabs = [
@@ -99,7 +50,7 @@ const SearchEngine = () => {
       <div className="border-b border-brand-200 bg-brand-50 sticky top-0 z-50">
         <div className="max-w-6xl mx-auto px-4 py-6">
           <div className="flex items-center gap-6">
-            <Link to="/" className="text-brand-900 hover:text-primary transition shrink-0">
+            <Link to="/" className="text-brand-900 hover:text-primary transition shrink-0" title="Back to home">
               <FaArrowLeft className="text-xl" />
             </Link>
             
@@ -145,7 +96,7 @@ const SearchEngine = () => {
             <FaSearch className="text-6xl text-brand-200 mb-6" />
             <h1 className="text-4xl font-display italic text-brand-900 mb-4">Discover Anything</h1>
             <p className="text-brand-600 font-light max-w-md">
-              Type a keyword above to instantly search across our entire database of thousands of artisan recipes and local vendors.
+              Type a keyword above to instantly search across our entire database of artisan recipes, organic shop products, and chefs.
             </p>
           </div>
         ) : isSearching ? (
@@ -159,17 +110,36 @@ const SearchEngine = () => {
             {/* Recipes Results */}
             {(activeTab === 'all' || activeTab === 'recipes') && (
               <div>
-                <h2 className="text-2xl font-display italic text-brand-900 mb-6 border-b border-brand-100 pb-2">Recipes</h2>
+                <h2 className="text-2xl font-display italic text-brand-900 mb-6 border-b border-brand-100 pb-2">
+                  Recipes ({results.recipes.length})
+                </h2>
                 {results.recipes.length > 0 ? (
-                  <div className="flex flex-col gap-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {results.recipes.map(recipe => (
-                      <Link to={`/recipes/${recipe.id}`} key={recipe.id} className="group block bg-brand-50 border border-brand-200 p-6 hover:shadow-md transition cursor-pointer">
-                        <div className="flex justify-between items-start">
+                      <Link 
+                        to={`/recipes/${recipe._id}`} 
+                        key={recipe._id} 
+                        className="group flex gap-4 bg-brand-50 border border-brand-200 p-5 hover:shadow-md transition cursor-pointer"
+                      >
+                        {recipe.imageUrl && (
+                          <img 
+                            src={recipe.imageUrl} 
+                            alt={recipe.title} 
+                            className="w-24 h-24 object-cover shrink-0 rounded-none border border-brand-200"
+                          />
+                        )}
+                        <div className="flex-1 flex flex-col justify-between">
                           <div>
-                            <h3 className="text-xl font-bold text-brand-900 group-hover:text-primary transition mb-1">{recipe.title}</h3>
-                            <p className="text-brand-600 text-sm">By {recipe.author}</p>
+                            <h3 className="text-lg font-bold text-brand-900 group-hover:text-primary transition mb-1 line-clamp-1">
+                              {recipe.title}
+                            </h3>
+                            <p className="text-brand-600 text-xs">
+                              By {recipe.author?.username || 'Artisan Chef'}
+                            </p>
                           </div>
-                          <span className="text-xs uppercase tracking-widest text-brand-500 font-semibold">{recipe.time}</span>
+                          <span className="text-[11px] uppercase tracking-widest text-brand-500 font-semibold">
+                            {(recipe.prepTime || 0) + (recipe.cookTime || 0)} mins • {recipe.servings || 1} serv
+                          </span>
                         </div>
                       </Link>
                     ))}
@@ -183,21 +153,33 @@ const SearchEngine = () => {
             {/* Products Results */}
             {(activeTab === 'all' || activeTab === 'products') && (
               <div>
-                <h2 className="text-2xl font-display italic text-brand-900 mb-6 border-b border-brand-100 pb-2">Shop Organicwill</h2>
+                <h2 className="text-2xl font-display italic text-brand-900 mb-6 border-b border-brand-100 pb-2">
+                  Shop Products ({results.products.length})
+                </h2>
                 {results.products.length > 0 ? (
-                  <div className="flex flex-col gap-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {results.products.map(product => (
-                      <Link to="/organicwill" key={product.id} className="group flex justify-between items-center bg-white border border-brand-200 p-6 hover:shadow-md transition cursor-pointer">
+                      <Link 
+                        to="/organicwill" 
+                        key={product._id} 
+                        className="group flex justify-between items-center bg-white border border-brand-200 p-6 hover:shadow-md transition cursor-pointer"
+                      >
                         <div className="flex items-center gap-4">
-                          <div className="w-16 h-16 bg-brand-100 rounded-full flex items-center justify-center">
-                            <FaShoppingBasket className="text-brand-400 text-xl" />
-                          </div>
+                          {product.image ? (
+                            <img src={product.image} alt={product.name} className="w-16 h-16 object-cover rounded-none" />
+                          ) : (
+                            <div className="w-16 h-16 bg-brand-100 rounded-none flex items-center justify-center">
+                              <FaShoppingBasket className="text-brand-400 text-xl" />
+                            </div>
+                          )}
                           <div>
                             <h3 className="text-lg font-bold text-brand-900 group-hover:text-primary transition">{product.name}</h3>
-                            <p className="text-brand-600 text-sm">Seller: {product.vendor}</p>
+                            <p className="text-brand-600 text-sm">Vendor: {product.vendor || 'Organicwill'}</p>
                           </div>
                         </div>
-                        <span className="text-lg font-display font-bold text-primary">{product.price}</span>
+                        <span className="text-lg font-display font-bold text-primary">
+                          ${Number(product.price).toFixed(2)}
+                        </span>
                       </Link>
                     ))}
                   </div>
@@ -210,19 +192,21 @@ const SearchEngine = () => {
             {/* Users Results */}
             {(activeTab === 'all' || activeTab === 'users') && (
               <div>
-                <h2 className="text-2xl font-display italic text-brand-900 mb-6 border-b border-brand-100 pb-2">Members & Chefs</h2>
+                <h2 className="text-2xl font-display italic text-brand-900 mb-6 border-b border-brand-100 pb-2">
+                  Members & Chefs ({results.users.length})
+                </h2>
                 {results.users.length > 0 ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
                     {results.users.map(user => (
-                      <div key={user.id} className="flex items-center gap-4 border border-brand-200 p-4 hover:border-brand-400 transition cursor-pointer">
+                      <div key={user._id} className="flex items-center gap-4 border border-brand-200 p-4 hover:border-brand-400 transition bg-white">
                         <div className="w-12 h-12 bg-gray-200 rounded-full overflow-hidden">
-                           <div className="w-full h-full bg-brand-300 flex items-center justify-center text-white font-bold text-xl">
-                             {user.name.charAt(0)}
-                           </div>
+                          <div className="w-full h-full bg-brand-300 flex items-center justify-center text-white font-bold text-xl">
+                            {(user.username || 'U').charAt(0).toUpperCase()}
+                          </div>
                         </div>
                         <div>
-                          <h3 className="font-bold text-brand-900">{user.name}</h3>
-                          <p className="text-brand-500 text-sm">{user.handle}</p>
+                          <h3 className="font-bold text-brand-900">{user.username}</h3>
+                          <p className="text-brand-500 text-xs">{user.email}</p>
                         </div>
                       </div>
                     ))}

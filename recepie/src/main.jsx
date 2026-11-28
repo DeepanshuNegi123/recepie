@@ -4,14 +4,12 @@ import App from './App.jsx';
 import './index.css';
 import { Provider } from "react-redux";
 import { store } from "./services/slice/store.js";
+import { UserProvider } from "./context/usercontext.jsx";
 
 ReactDOM.createRoot(document.getElementById('root')).render(
-
-    <Provider store={store}>
-
-   <App />
-
-    </Provider>
- 
-
+  <Provider store={store}>
+    <UserProvider>
+      <App />
+    </UserProvider>
+  </Provider>
 );

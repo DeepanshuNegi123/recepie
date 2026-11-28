@@ -1,7 +1,6 @@
-import { EyeDropperIcon } from "@heroicons/react/24/outline";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { EyeIcon, EyeSlashIcon } from "@heroicons/react/24/solid";
+import { EyeIcon } from "@heroicons/react/24/solid";
 
 const Register = () => {
   // State management with form object instead of individual states
@@ -15,6 +14,7 @@ const Register = () => {
   const [showpassword, setshowpassword] = useState(false);
 
   const [errors, setErrors] = useState({});
+  const [submitError, setSubmitError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
 
@@ -62,8 +62,7 @@ const Register = () => {
     return Object.keys(newErrors).length === 0;
   };
 
-  // Enhanced submit handler with actual registration logic
-  const port = "http://localhost:5003";
+  const port = import.meta.env.VITE_API_URL || "http://localhost:5003";
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validateForm()) return;
@@ -71,7 +70,6 @@ const Register = () => {
     setIsLoading(true);
 
     try {
-      const { username, email, password } = formData;
       const response = await fetch(`${port}/api/auth/register`, {
         method: "POST",
         headers: {
@@ -81,11 +79,15 @@ const Register = () => {
       });
 
       const res = await response.json();
-      console.log(res);
+      if (!response.ok) {
+        setSubmitError(res.message || "Registration failed");
+        return;
+      }
 
       navigate("/login");
     } catch (error) {
       console.error("Registration failed", error);
+      setSubmitError(error.message || "Registration failed");
     } finally {
       setIsLoading(false);
     }
@@ -96,7 +98,7 @@ const Register = () => {
       {/* Left Side - Image */}
       <div className="hidden md:block w-1/2 relative">
         <img
-          src="https://source.unsplash.com/600x800/?food,cooking"
+          src="https://images.unsplash.com/photo-1556910103-1c02745aae4d?w=1000&auto=format&fit=crop"
           alt="Cooking ingredients"
           className="absolute inset-0 w-full h-full object-cover"
         />
@@ -119,6 +121,12 @@ const Register = () => {
               Start saving and sharing your favorite recipes
             </p>
           </div>
+
+          {submitError && (
+            <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-2 rounded-lg text-sm text-center">
+              {submitError}
+            </div>
+          )}
 
           {/* Username Field */}
           <div>
